@@ -23,10 +23,12 @@ def create_app(config_class=Config):
     from app.routes.auth import auth_bp
     from app.routes.transacoes import transacoes_bp
     from app.routes.dashboard import dashboard_bp
+    from app.routes.planejamento import planejamento_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(transacoes_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(planejamento_bp)
 
     with app.app_context():
         db.create_all()
