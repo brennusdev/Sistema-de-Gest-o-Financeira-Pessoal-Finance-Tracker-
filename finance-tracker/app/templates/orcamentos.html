@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Orçamentos · Finance Tracker{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Planejamento</p>
+    <h1>Orçamento mensal por categoria</h1>
+  </div>
+</header>
+
+<form method="GET" class="filter-bar" aria-label="Selecionar período do orçamento">
+  <label>Ano<input type="number" name="ano" value="{{ ano }}" min="2000" max="2100"></label>
+  <label>Mês
+    <select name="mes">
+      {% set nomes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'] %}
+      {% for numero in range(1,13) %}
+      <option value="{{ numero }}" {{ 'selected' if mes == numero }}>{{ nomes[numero-1] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="btn btn-secondary">Consultar</button>
+</form>
+
+<section class="card card-narrow">
+  <h2>Definir orçamento</h2>
+  <form method="POST" class="ledger-form">
+    <input type="hidden" name="ano" value="{{ ano }}">
+    <input type="hidden" name="mes" value="{{ mes }}">
+    <label>Categoria
+      <select name="categoria_id" required>
+        <option value="">Selecione uma categoria de despesa</option>
+        {% for categoria in categorias %}
+        <option value="{{ categoria.id }}">{{ categoria.nome }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Limite mensal (R$)<input type="text" name="valor_limite" required placeholder="500,00"></label>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Salvar orçamento</button></div>
+  </form>
+</section>
+
+<section class="planning-grid">
+  {% for orcamento in orcamentos %}
+  {% set gasto = gastos.get(orcamento.categoria_id, 0) %}
+  {% set percentual = (gasto / orcamento.valor_limite * 100) if orcamento.valor_limite else 0 %}
+  {% set percentual_visual = [percentual, 100]|min %}
+  <article class="card {{ 'budget-alert' if percentual >= 100 else '' }}">
+    <div class="card-header-row">
+      <h2>{{ orcamento.categoria.nome }}</h2>
+      {% if percentual >= 100 %}<span class="stub-label alert-text">Limite atingido</span>{% elif percentual >= 80 %}<span class="stub-label alert-text">Atenção</span>{% endif %}
+    </div>
+    <p>R$ {{ "%.2f"|format(gasto) }} de R$ {{ "%.2f"|format(orcamento.valor_limite) }}</p>
+    <div class="progress-track" role="progressbar" aria-label="Orçamento da categoria {{ orcamento.categoria.nome }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percentual_visual|round|int }}">
+      <div class="progress-bar {{ 'progress-alert' if percentual >= 80 else '' }}" style="width: {{ percentual_visual }}%"></div>
+    </div>
+    <p class="stub-label">{{ "%.1f"|format(percentual) }}% utilizado</p>
+    <form method="POST" action="{{ url_for('planejamento.excluir_orcamento', orcamento_id=orcamento.id) }}" onsubmit="return confirm('Excluir este orçamento?');">
+      <button type="submit" class="link-quiet link-danger">Excluir</button>
+    </form>
+  </article>
+  {% else %}
+  <div class="card"><p class="empty-note">Nenhum orçamento definido para este período.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}
