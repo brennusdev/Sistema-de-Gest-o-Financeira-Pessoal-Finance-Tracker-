@@ -29,6 +29,9 @@ class Usuario(UserMixin, db.Model):
     metas = db.relationship(
         "Meta", backref="usuario", cascade="all, delete-orphan", lazy=True
     )
+    orcamentos = db.relationship(
+        "OrcamentoMensal", backref="usuario", cascade="all, delete-orphan", lazy=True
+    )
 
     def set_senha(self, senha_plana):
         self.senha_hash = generate_password_hash(senha_plana)
@@ -76,3 +79,23 @@ class Meta(db.Model):
     valor_atual = db.Column(db.Numeric(10, 2), default=0)
     prazo = db.Column(db.Date, nullable=True)
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
+
+
+class OrcamentoMensal(db.Model):
+    __tablename__ = "orcamentos_mensais"
+
+    id = db.Column(db.Integer, primary_key=True)
+    ano = db.Column(db.Integer, nullable=False)
+    mes = db.Column(db.Integer, nullable=False)
+    valor_limite = db.Column(db.Numeric(10, 2), nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
+    categoria_id = db.Column(db.Integer, db.ForeignKey("categorias.id"), nullable=False)
+
+    categoria = db.relationship("Categoria")
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "usuario_id", "categoria_id", "ano", "mes",
+            name="uq_orcamento_usuario_categoria_mes",
+        ),
+    )
