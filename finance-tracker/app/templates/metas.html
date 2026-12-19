@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Metas · Finance Tracker{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Planejamento</p>
+    <h1>Metas de economia</h1>
+  </div>
+</header>
+
+<section class="card card-narrow">
+  <h2>Nova meta</h2>
+  <form method="POST" action="{{ url_for('planejamento.nova_meta') }}" class="ledger-form">
+    <label>Título<input type="text" name="titulo" required maxlength="120" placeholder="Reserva de emergência"></label>
+    <div class="form-row">
+      <label>Valor alvo (R$)<input type="text" name="valor_alvo" required placeholder="10000,00"></label>
+      <label>Já acumulado (R$)<input type="text" name="valor_atual" value="0,00"></label>
+    </div>
+    <label>Prazo (opcional)<input type="date" name="prazo"></label>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Adicionar meta</button></div>
+  </form>
+</section>
+
+<section class="planning-grid">
+  {% for meta in metas %}
+  {% set percentual = ((meta.valor_atual / meta.valor_alvo * 100) if meta.valor_alvo else 0) %}
+  {% set percentual_visual = [percentual, 100]|min %}
+  <article class="card">
+    <div class="card-header-row">
+      <h2>{{ meta.titulo }}</h2>
+      {% if meta.prazo %}<span class="stub-label">Prazo {{ meta.prazo.strftime('%d/%m/%Y') }}</span>{% endif %}
+    </div>
+    <p>R$ {{ "%.2f"|format(meta.valor_atual) }} de R$ {{ "%.2f"|format(meta.valor_alvo) }}</p>
+    <div class="progress-track" role="progressbar" aria-label="Progresso da meta {{ meta.titulo }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percentual_visual|round|int }}">
+      <div class="progress-bar" style="width: {{ percentual_visual }}%"></div>
+    </div>
+    <p class="stub-label">{{ "%.1f"|format(percentual) }}% concluído</p>
+    <form method="POST" action="{{ url_for('planejamento.atualizar_meta', meta_id=meta.id) }}" class="inline-progress">
+      <label>Valor atual
+        <input type="text" name="valor_atual" value="{{ '%.2f'|format(meta.valor_atual) }}" required>
+      </label>
+      <button type="submit" class="btn btn-secondary">Atualizar</button>
+    </form>
+    <form method="POST" action="{{ url_for('planejamento.excluir_meta', meta_id=meta.id) }}" onsubmit="return confirm('Excluir esta meta?');">
+      <button type="submit" class="link-quiet link-danger">Excluir</button>
+    </form>
+  </article>
+  {% else %}
+  <div class="card"><p class="empty-note">Nenhuma meta cadastrada.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}
