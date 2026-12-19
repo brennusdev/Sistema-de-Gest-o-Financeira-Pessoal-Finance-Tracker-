@@ -23,6 +23,12 @@
         <a href="{{ url_for('transacoes.listar') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('transacoes.') }}">
           <span class="nav-index">02</span> Transações
         </a>
+        <a href="{{ url_for('planejamento.metas') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('planejamento.metas') or request.endpoint and request.endpoint.startswith('planejamento.nova_meta') or request.endpoint and request.endpoint.startswith('planejamento.atualizar_meta') or request.endpoint and request.endpoint.startswith('planejamento.excluir_meta') }}">
+          <span class="nav-index">03</span> Metas
+        </a>
+        <a href="{{ url_for('planejamento.orcamentos') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('planejamento.orcamentos') or request.endpoint and request.endpoint.startswith('planejamento.excluir_orcamento') }}">
+          <span class="nav-index">04</span> Orçamentos
+        </a>
       </nav>
       <div class="sidebar-footer">
         <p class="user-name">{{ current_user.nome }}</p>
