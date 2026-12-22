@@ -11,6 +11,7 @@
 <section class="card card-narrow">
   <h2>Nova meta</h2>
   <form method="POST" action="{{ url_for('planejamento.nova_meta') }}" class="ledger-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Título<input type="text" name="titulo" required maxlength="120" placeholder="Reserva de emergência"></label>
     <div class="form-row">
       <label>Valor alvo (R$)<input type="text" name="valor_alvo" required placeholder="10000,00"></label>
@@ -36,12 +37,14 @@
     </div>
     <p class="stub-label">{{ "%.1f"|format(percentual) }}% concluído</p>
     <form method="POST" action="{{ url_for('planejamento.atualizar_meta', meta_id=meta.id) }}" class="inline-progress">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Valor atual
         <input type="text" name="valor_atual" value="{{ '%.2f'|format(meta.valor_atual) }}" required>
       </label>
       <button type="submit" class="btn btn-secondary">Atualizar</button>
     </form>
     <form method="POST" action="{{ url_for('planejamento.excluir_meta', meta_id=meta.id) }}" onsubmit="return confirm('Excluir esta meta?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="link-quiet link-danger">Excluir</button>
     </form>
   </article>
