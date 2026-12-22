@@ -77,6 +77,7 @@
           <a href="{{ url_for('transacoes.editar', transacao_id=t.id) }}" class="link-quiet">Editar</a>
           <form method="POST" action="{{ url_for('transacoes.excluir', transacao_id=t.id) }}" class="inline-form"
                 onsubmit="return confirm('Excluir esta transação?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="link-quiet link-danger">Excluir</button>
           </form>
         </td>
