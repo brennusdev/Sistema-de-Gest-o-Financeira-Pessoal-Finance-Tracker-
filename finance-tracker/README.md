@@ -73,6 +73,29 @@ finance-tracker/
 Em produção, defina `SECRET_KEY` com um valor aleatório forte e `DATABASE_URL`
 apontando para um banco PostgreSQL (ex: fornecido pelo Render ou Railway).
 
+Consulte `.env.example`. Em HTTPS, defina `COOKIE_SECURE=true`.
+
+## Deploy
+
+O projeto inclui `Dockerfile` e `Procfile`. Os processos de deploy devem executar
+migrações antes de iniciar a aplicação:
+
+```bash
+python -m flask --app run.py db upgrade
+gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
+```
+
+Exemplo de variáveis obrigatórias em produção:
+
+```text
+FLASK_ENV=production
+SECRET_KEY=<chave forte e aleatória>
+DATABASE_URL=postgresql://usuario:senha@host:5432/finance
+COOKIE_SECURE=true
+```
+
+O endpoint `GET /health` pode ser usado como health check.
+
 ## Próximos passos sugeridos
 
 - Metas de economia (modelo `Meta` já existe, falta a interface)
