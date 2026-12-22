@@ -24,6 +24,7 @@
 <section class="card card-narrow">
   <h2>Definir orçamento</h2>
   <form method="POST" class="ledger-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="ano" value="{{ ano }}">
     <input type="hidden" name="mes" value="{{ mes }}">
     <label>Categoria
@@ -55,6 +56,7 @@
     </div>
     <p class="stub-label">{{ "%.1f"|format(percentual) }}% utilizado</p>
     <form method="POST" action="{{ url_for('planejamento.excluir_orcamento', orcamento_id=orcamento.id) }}" onsubmit="return confirm('Excluir este orçamento?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="link-quiet link-danger">Excluir</button>
     </form>
   </article>
