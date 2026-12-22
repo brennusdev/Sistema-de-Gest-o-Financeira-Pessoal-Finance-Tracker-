@@ -1,0 +1,28 @@
+databases:
+  - name: finance-tracker-db
+    databaseName: finance
+    plan: free
+
+services:
+  - type: web
+    name: finance-tracker
+    runtime: docker
+    rootDir: finance-tracker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    plan: free
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: finance-tracker-db
+          property: connectionString
+      - key: COOKIE_SECURE
+        value: true
+      - key: RATELIMIT_STORAGE_URL
+        value: memory://

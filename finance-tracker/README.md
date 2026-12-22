@@ -96,6 +96,23 @@ COOKIE_SECURE=true
 
 O endpoint `GET /health` pode ser usado como health check.
 
+## Blueprint Render
+
+O arquivo `render.yaml` na raiz do repositório cria um Web Service Docker e um
+PostgreSQL. O plano definido atualmente é `free`; para dados reais, altere os
+planos para instâncias pagas com backups e retenção adequados antes do deploy.
+
+No Render:
+
+1. Conecte o repositório GitHub e aplique o Blueprint.
+2. Confirme a região do Web Service e do PostgreSQL.
+3. Configure um domínio próprio após o domínio gerenciado estar operacional.
+4. Mantenha `COOKIE_SECURE=true` somente com HTTPS ativo.
+5. Configure alertas e um processo documentado de restauração de backup.
+
+Este repositório não possui credenciais da conta Render e não executa
+provisionamento nem altera DNS/domínio sem autorização e acesso à conta.
+
 ## Próximos passos sugeridos
 
 - Metas de economia (modelo `Meta` já existe, falta a interface)
