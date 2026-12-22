@@ -67,6 +67,17 @@ def _form_para_template(descricao="", valor="", tipo="", data_str="", categoria_
     }
 
 
+def _categoria_valida(categoria_id, tipo):
+    if not categoria_id:
+        return True
+    if not str(categoria_id).isdigit():
+        return False
+    categoria = Categoria.query.filter_by(
+        id=int(categoria_id), usuario_id=current_user.id, tipo=tipo
+    ).first()
+    return categoria is not None
+
+
 @transacoes_bp.route("/nova", methods=["GET", "POST"])
 @login_required
 def nova():
@@ -74,6 +85,8 @@ def nova():
 
     if request.method == "POST":
         erro = _validar_formulario(request.form)
+        if not erro and not _categoria_valida(request.form.get("categoria_id"), request.form.get("tipo")):
+            erro = "Selecione uma categoria válida para o tipo da transação."
         if erro:
             flash(erro, "error")
             form = _form_para_template(
@@ -110,6 +123,8 @@ def editar(transacao_id):
 
     if request.method == "POST":
         erro = _validar_formulario(request.form)
+        if not erro and not _categoria_valida(request.form.get("categoria_id"), request.form.get("tipo")):
+            erro = "Selecione uma categoria válida para o tipo da transação."
         if erro:
             flash(erro, "error")
             form = _form_para_template(
