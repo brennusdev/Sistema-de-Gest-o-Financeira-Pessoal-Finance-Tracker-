@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -8,7 +8,7 @@ from app import db, login_manager
 
 @login_manager.user_loader
 def load_user(user_id):
-    return Usuario.query.get(int(user_id))
+    return db.session.get(Usuario, int(user_id))
 
 
 class Usuario(UserMixin, db.Model):
@@ -18,7 +18,7 @@ class Usuario(UserMixin, db.Model):
     nome = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     senha_hash = db.Column(db.String(255), nullable=False)
-    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     categorias = db.relationship(
         "Categoria", backref="usuario", cascade="all, delete-orphan", lazy=True
@@ -64,7 +64,7 @@ class Transacao(db.Model):
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     tipo = db.Column(db.String(10), nullable=False)  # 'receita' ou 'despesa'
     data = db.Column(db.Date, nullable=False, default=date.today)
-    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     categoria_id = db.Column(db.Integer, db.ForeignKey("categorias.id"), nullable=True)
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
