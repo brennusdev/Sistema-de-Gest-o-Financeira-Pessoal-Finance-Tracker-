@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
+from urllib.parse import urljoin, urlparse
 
 from app import db
 from app.models import Usuario, Categoria
@@ -16,6 +17,16 @@ CATEGORIAS_PADRAO = [
     ("Lazer", "despesa"),
     ("Saúde", "despesa"),
 ]
+
+
+def _destino_seguro(destino):
+    if not destino:
+        return None
+    referencia = urlparse(urljoin(request.host_url, destino))
+    if referencia.scheme in ("http", "https") and referencia.netloc == urlparse(request.host_url).netloc:
+        if referencia.path.startswith("/"):
+            return referencia.path + (("?" + referencia.query) if referencia.query else "")
+    return None
 
 
 @auth_bp.route("/registro", methods=["GET", "POST"])
@@ -72,7 +83,7 @@ def login():
         usuario = Usuario.query.filter_by(email=email).first()
         if usuario and usuario.checar_senha(senha):
             login_user(usuario)
-            proxima = request.args.get("next")
+            proxima = _destino_seguro(request.args.get("next"))
             return redirect(proxima or url_for("dashboard.index"))
 
         flash("E-mail ou senha inválidos.", "error")
@@ -80,7 +91,7 @@ def login():
     return render_template("login.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()
