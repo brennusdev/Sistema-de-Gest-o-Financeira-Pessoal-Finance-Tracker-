@@ -1,0 +1,1 @@
+Sistema de gestão financeira pessoal desenvolvido em Python e Flask, que permite controlar receitas e despesas, organizar categorias, acompanhar saldos e visualizar a evolução financeira por meio de dashboards e gráficos interativos.
