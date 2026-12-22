@@ -10,6 +10,7 @@
     </div>
 
     <form method="POST" class="ledger-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>
         E-mail
         <input type="email" name="email" required autofocus placeholder="voce@email.com">
