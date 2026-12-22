@@ -11,6 +11,7 @@
 
 <section class="card card-narrow">
   <form method="POST" class="ledger-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>
       Descrição
       <input type="text" name="descricao" required maxlength="200" value="{{ form.descricao }}" placeholder="Ex: Mercado do mês">
