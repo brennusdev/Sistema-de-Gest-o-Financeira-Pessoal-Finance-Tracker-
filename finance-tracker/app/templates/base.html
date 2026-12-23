@@ -29,6 +29,9 @@
         <a href="{{ url_for('planejamento.orcamentos') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('planejamento.orcamentos') or request.endpoint and request.endpoint.startswith('planejamento.excluir_orcamento') }}">
           <span class="nav-index">04</span> Orçamentos
         </a>
+        <a href="{{ url_for('categorias.listar') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('categorias.') }}">
+          <span class="nav-index">05</span> Categorias
+        </a>
       </nav>
       <div class="sidebar-footer">
         <p class="user-name">{{ current_user.nome }}</p>
@@ -49,6 +52,7 @@
     {% block content_public %}{% endblock %}
   {% endif %}
 
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
