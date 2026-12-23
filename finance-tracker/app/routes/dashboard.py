@@ -4,10 +4,19 @@ from decimal import Decimal
 
 from flask import Blueprint, render_template, jsonify
 from flask_login import login_required, current_user
-from sqlalchemy import extract
 
 from app import db
 from app.models import Transacao, Categoria
+
+
+def _intervalo_mes(ano, mes):
+    """Retorna (inicio, inicio_do_proximo_mes) para filtrar por data sem extract()."""
+    inicio = date(ano, mes, 1)
+    if mes == 12:
+        fim = date(ano + 1, 1, 1)
+    else:
+        fim = date(ano, mes + 1, 1)
+    return inicio, fim
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -17,10 +26,11 @@ dashboard_bp = Blueprint("dashboard", __name__)
 def index():
     hoje = date.today()
 
+    inicio_mes, fim_mes = _intervalo_mes(hoje.year, hoje.month)
     transacoes_mes = Transacao.query.filter(
         Transacao.usuario_id == current_user.id,
-        extract("year", Transacao.data) == hoje.year,
-        extract("month", Transacao.data) == hoje.month,
+        Transacao.data >= inicio_mes,
+        Transacao.data < fim_mes,
     ).all()
 
     receitas_mes = sum((t.valor for t in transacoes_mes if t.tipo == "receita"), Decimal("0"))
@@ -50,14 +60,15 @@ def index():
 @login_required
 def gastos_por_categoria():
     hoje = date.today()
+    inicio_mes, fim_mes = _intervalo_mes(hoje.year, hoje.month)
     resultado = (
         db.session.query(Categoria.nome, db.func.sum(Transacao.valor))
         .join(Transacao, Transacao.categoria_id == Categoria.id)
         .filter(
             Transacao.usuario_id == current_user.id,
             Transacao.tipo == "despesa",
-            extract("year", Transacao.data) == hoje.year,
-            extract("month", Transacao.data) == hoje.month,
+            Transacao.data >= inicio_mes,
+            Transacao.data < fim_mes,
         )
         .group_by(Categoria.nome)
         .all()
@@ -88,16 +99,26 @@ def evolucao_mensal():
             a -= 1
         sequencia.append((a, m))
 
+    inicio_janela = date(sequencia[0][0], sequencia[0][1], 1)
+    _, fim_janela = _intervalo_mes(sequencia[-1][0], sequencia[-1][1])
+
+    registros = Transacao.query.filter(
+        Transacao.usuario_id == current_user.id,
+        Transacao.data >= inicio_janela,
+        Transacao.data < fim_janela,
+    ).all()
+
+    por_mes = {}
+    for t in registros:
+        chave = (t.data.year, t.data.month)
+        acumulado = por_mes.setdefault(chave, {"receita": Decimal("0"), "despesa": Decimal("0")})
+        if t.tipo in acumulado:
+            acumulado[t.tipo] += t.valor
+
     for ano_ref, mes_ref in sequencia:
-        registros = Transacao.query.filter(
-            Transacao.usuario_id == current_user.id,
-            extract("year", Transacao.data) == ano_ref,
-            extract("month", Transacao.data) == mes_ref,
-        ).all()
-        r = sum((t.valor for t in registros if t.tipo == "receita"), Decimal("0"))
-        d = sum((t.valor for t in registros if t.tipo == "despesa"), Decimal("0"))
+        acumulado = por_mes.get((ano_ref, mes_ref), {"receita": Decimal("0"), "despesa": Decimal("0")})
         meses.append(f"{month_abbr[mes_ref]}/{str(ano_ref)[2:]}")
-        receitas.append(float(r))
-        despesas.append(float(d))
+        receitas.append(float(acumulado["receita"]))
+        despesas.append(float(acumulado["despesa"]))
 
     return jsonify({"meses": meses, "receitas": receitas, "despesas": despesas})
