@@ -1,32 +1,26 @@
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from datetime import date
+from decimal import Decimal
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import extract
 
 from app import db
 from app.models import Categoria, Meta, OrcamentoMensal, Transacao
+from app.utils import parse_data, parse_valor, valor_valido
 
 
 planejamento_bp = Blueprint("planejamento", __name__, url_prefix="/planejamento")
 
 
 def _decimal(form, campo):
-    try:
-        valor = Decimal(form.get(campo, "").replace(",", "."))
-        return valor if valor >= 0 else None
-    except (AttributeError, InvalidOperation):
+    valor = parse_valor(form.get(campo, ""))
+    if valor is None or not valor_valido(valor, permitir_zero=True):
         return None
+    return valor
 
 
 def _data(valor):
-    if not valor:
-        return None
-    try:
-        return datetime.strptime(valor, "%Y-%m-%d").date()
-    except ValueError:
-        return None
+    return parse_data(valor)
 
 
 @planejamento_bp.route("/metas")
@@ -44,7 +38,7 @@ def nova_meta():
     atual = _decimal(request.form, "valor_atual")
     prazo = _data(request.form.get("prazo", ""))
 
-    if not titulo or alvo is None or alvo <= 0 or atual is None:
+    if not titulo or alvo is None or alvo <= 0 or atual is None or not valor_valido(alvo) or not valor_valido(atual, permitir_zero=True):
         flash("Preencha o título e valores válidos para a meta.", "error")
         return redirect(url_for("planejamento.metas"))
 
@@ -137,16 +131,20 @@ def orcamentos():
         usuario_id=current_user.id, ano=ano, mes=mes
     ).all()
 
-    gastos = {}
-    for item in orcamentos_usuario:
-        total = db.session.query(db.func.sum(Transacao.valor)).filter(
+    inicio_mes = date(ano, mes, 1)
+    fim_mes = date(ano + 1, 1, 1) if mes == 12 else date(ano, mes + 1, 1)
+    totais = dict(
+        db.session.query(Transacao.categoria_id, db.func.sum(Transacao.valor))
+        .filter(
             Transacao.usuario_id == current_user.id,
             Transacao.tipo == "despesa",
-            Transacao.categoria_id == item.categoria_id,
-            extract("year", Transacao.data) == ano,
-            extract("month", Transacao.data) == mes,
-        ).scalar()
-        gastos[item.categoria_id] = total or Decimal("0")
+            Transacao.data >= inicio_mes,
+            Transacao.data < fim_mes,
+        )
+        .group_by(Transacao.categoria_id)
+        .all()
+    )
+    gastos = {item.categoria_id: totais.get(item.categoria_id) or Decimal("0") for item in orcamentos_usuario}
 
     return render_template(
         "orcamentos.html",
