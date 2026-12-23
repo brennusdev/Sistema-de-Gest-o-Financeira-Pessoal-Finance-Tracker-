@@ -1,20 +1,18 @@
-from datetime import datetime, date
-from decimal import Decimal, InvalidOperation
+from datetime import date
+from decimal import Decimal
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user
 
 from app import db
 from app.models import Transacao, Categoria
+from app.utils import parse_data, parse_valor, valor_valido
 
 transacoes_bp = Blueprint("transacoes", __name__, url_prefix="/transacoes")
 
 
 def _parse_data(valor_str, padrao=None):
-    try:
-        return datetime.strptime(valor_str, "%Y-%m-%d").date()
-    except (TypeError, ValueError):
-        return padrao
+    return parse_data(valor_str, padrao)
 
 
 @transacoes_bp.route("/")
@@ -100,7 +98,7 @@ def nova():
 
         transacao = Transacao(
             descricao=request.form["descricao"].strip(),
-            valor=Decimal(request.form["valor"].replace(",", ".")),
+            valor=parse_valor(request.form["valor"]),
             tipo=request.form["tipo"],
             data=_parse_data(request.form["data"], date.today()),
             categoria_id=int(request.form["categoria_id"]) if request.form.get("categoria_id") else None,
@@ -139,7 +137,7 @@ def editar(transacao_id):
             )
 
         transacao.descricao = request.form["descricao"].strip()
-        transacao.valor = Decimal(request.form["valor"].replace(",", "."))
+        transacao.valor = parse_valor(request.form["valor"])
         transacao.tipo = request.form["tipo"]
         transacao.data = _parse_data(request.form["data"], transacao.data)
         transacao.categoria_id = int(request.form["categoria_id"]) if request.form.get("categoria_id") else None
@@ -173,12 +171,11 @@ def _validar_formulario(form):
         return "Informe uma descrição."
     if form.get("tipo") not in ("receita", "despesa"):
         return "Selecione o tipo (receita ou despesa)."
-    try:
-        valor = Decimal(form.get("valor", "0").replace(",", "."))
-        if valor <= 0:
-            return "O valor precisa ser maior que zero."
-    except (InvalidOperation, AttributeError):
+    valor = parse_valor(form.get("valor", ""))
+    if valor is None:
         return "Informe um valor numérico válido."
+    if not valor_valido(valor):
+        return "O valor precisa ser maior que zero e menor que 100 milhões."
     if not _parse_data(form.get("data")):
         return "Informe uma data válida."
     return None
