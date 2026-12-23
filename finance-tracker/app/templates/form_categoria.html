@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Editar categoria · Finance Tracker{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Organização</p>
+    <h1>Editar categoria</h1>
+  </div>
+</header>
+
+<section class="card card-narrow">
+  <form method="POST" class="ledger-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Nome<input type="text" name="nome" required maxlength="80" value="{{ nome }}"></label>
+    <label>Tipo
+      <select name="tipo" required>
+        <option value="despesa" {{ 'selected' if tipo == 'despesa' }}>Despesa</option>
+        <option value="receita" {{ 'selected' if tipo == 'receita' }}>Receita</option>
+      </select>
+    </label>
+    <label>Cor<input type="color" name="cor" value="{{ cor }}"></label>
+    <div class="form-actions">
+      <a href="{{ url_for('categorias.listar') }}" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" class="btn btn-primary">Salvar alterações</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
