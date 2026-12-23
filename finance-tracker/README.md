@@ -5,19 +5,23 @@ saldo por categoria e visualize a evolução mensal em gráficos.
 
 ## Stack
 
-- **Back-end:** Python + Flask, Flask-SQLAlchemy, Flask-Login
+- **Back-end:** Python + Flask, Flask-SQLAlchemy, Flask-Login, Flask-Migrate, Flask-WTF (CSRF), Flask-Limiter, ProxyFix
 - **Banco de dados:** SQLite (padrão) — pronto para trocar por PostgreSQL via `DATABASE_URL`
-- **Front-end:** HTML + CSS (identidade visual "livro-caixa") + Chart.js
+- **Front-end:** HTML + CSS (identidade visual "livro-caixa") + Chart.js (CSP estrita, sem scripts inline)
 - **Testes:** pytest
 
 ## Funcionalidades
 
-- Cadastro e login de usuários (senha com hash, sessão via Flask-Login)
-- Categorias padrão criadas automaticamente no primeiro acesso
+- Cadastro e login de usuários (senha com hash, mínimo de 8 caracteres, sessão via Flask-Login)
+- Categorias padrão criadas automaticamente no primeiro acesso e gerenciamento de categorias pelo usuário (criar, editar cor/tipo, excluir)
 - CRUD completo de transações (criar, listar, editar, excluir)
 - Filtros por tipo, categoria e período
+- Valores monetários aceitam formato pt-BR (`1.234,56`)
 - Dashboard com saldo do mês, saldo acumulado e últimos lançamentos
 - Gráfico de pizza (gastos por categoria) e gráfico de barras (evolução dos últimos 6 meses)
+- Metas de economia e orçamentos mensais por categoria
+- Rate limit de login (5/min), CSRF, CSP e cabeçalhos de segurança
+- Endpoint `GET /health` para health check
 
 ## Como rodar localmente
 
@@ -47,21 +51,34 @@ pytest
 ```
 finance-tracker/
 ├── app/
-│   ├── __init__.py        # Application factory
-│   ├── models.py          # Usuario, Categoria, Transacao, Meta
+│   ├── __init__.py        # Application factory, blueprints, /health, security headers
+│   ├── models.py          # Usuario, Categoria, Transacao, Meta, OrcamentoMensal
+│   ├── utils.py           # Parsing de data/moeda e validação compartilhados
 │   ├── routes/
 │   │   ├── auth.py        # Registro, login, logout
 │   │   ├── transacoes.py  # CRUD de transações + filtros
-│   │   └── dashboard.py   # Resumo financeiro + endpoints JSON p/ gráficos
+│   │   ├── dashboard.py   # Resumo financeiro + endpoints JSON p/ gráficos
+│   │   ├── planejamento.py # Metas e orçamentos mensais
+│   │   └── categorias.py  # Gerenciamento de categorias pelo usuário
 │   ├── templates/
 │   └── static/
 │       ├── css/style.css
-│       └── js/charts.js
+│       └── js/charts.js, app.js
+├── migrations/            # Alembic
 ├── tests/
 ├── config.py
 ├── requirements.txt
 └── run.py
 ```
+
+## Migração (dev vs. produção)
+
+- Fora de produção (`FLASK_ENV` diferente de `production`), as tabelas são criadas automaticamente
+  com `db.create_all()` na inicialização — conveniência para desenvolvimento.
+- Em produção (`FLASK_ENV=production`), o app **não** cria tabelas: as migrações devem ser
+  aplicadas antes de subir (`python -m flask --app run.py db upgrade`), como já é feito no
+  `Dockerfile` e no `Procfile`.
+- Se você alterar o schema, gere uma migração com `python -m flask --app run.py db migrate -m "descrição"`.
 
 ## Variáveis de ambiente
 
@@ -115,7 +132,9 @@ provisionamento nem altera DNS/domínio sem autorização e acesso à conta.
 
 ## Próximos passos sugeridos
 
-- Metas de economia (modelo `Meta` já existe, falta a interface)
 - Transações recorrentes (assinaturas, contas fixas)
-- Exportação de relatórios em PDF/Excel
-- Deploy em Render/Railway com PostgreSQL
+- Exportação de relatórios em PDF/CSV e importação de extrato bancário
+- Armazenamento de rate limit em Redis em produção (`RATELIMIT_STORAGE_URL`)
+- Recuperação de senha e verificação de e-mail
+- Deploy em Render/Railway com PostgreSQL e rotina de backup
+- Alertas por e-mail quando orçamentos forem excedidos
