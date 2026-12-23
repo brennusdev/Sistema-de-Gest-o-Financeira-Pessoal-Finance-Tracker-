@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask
+from flask import Flask, render_template
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
@@ -48,11 +48,13 @@ def create_app(config_class=Config):
     from app.routes.transacoes import transacoes_bp
     from app.routes.dashboard import dashboard_bp
     from app.routes.planejamento import planejamento_bp
+    from app.routes.categorias import categorias_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(transacoes_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(planejamento_bp)
+    app.register_blueprint(categorias_bp)
 
     @app.get("/health")
     def health():
@@ -61,6 +63,12 @@ def create_app(config_class=Config):
         except SQLAlchemyError:
             return {"status": "unhealthy"}, 503
         return {"status": "ok"}, 200
+
+    @app.errorhandler(SQLAlchemyError)
+    def handle_db_error(error):
+        db.session.rollback()
+        app.logger.exception("Erro de banco de dados: %s", error)
+        return render_template("erro.html", mensagem="Não foi possível concluir a operação. Tente novamente."), 503
 
     @app.after_request
     def security_headers(response):
