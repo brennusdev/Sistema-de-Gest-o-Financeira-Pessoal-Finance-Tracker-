@@ -43,7 +43,7 @@
       </label>
       <button type="submit" class="btn btn-secondary">Atualizar</button>
     </form>
-    <form method="POST" action="{{ url_for('planejamento.excluir_meta', meta_id=meta.id) }}" onsubmit="return confirm('Excluir esta meta?');">
+    <form method="POST" action="{{ url_for('planejamento.excluir_meta', meta_id=meta.id) }}" data-confirm="Excluir esta meta?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="link-quiet link-danger">Excluir</button>
     </form>
