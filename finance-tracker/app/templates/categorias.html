@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Categorias · Finance Tracker{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Organização</p>
+    <h1>Categorias</h1>
+  </div>
+</header>
+
+<section class="card card-narrow">
+  <h2>Nova categoria</h2>
+  <form method="POST" class="ledger-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-row">
+      <label>Nome<input type="text" name="nome" required maxlength="80" placeholder="Ex: Academia"></label>
+      <label>Tipo
+        <select name="tipo" required>
+          <option value="despesa">Despesa</option>
+          <option value="receita">Receita</option>
+        </select>
+      </label>
+    </div>
+    <label>Cor<input type="color" name="cor" value="#3F6C51"></label>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Adicionar categoria</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <table class="ledger-table">
+    <thead>
+      <tr><th>Cor</th><th>Nome</th><th>Tipo</th><th class="alinhar-direita">Ações</th></tr>
+    </thead>
+    <tbody>
+      {% for c in categorias %}
+      <tr>
+        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:{{ c.cor or '#3F6C51' }}"></span></td>
+        <td>{{ c.nome }}</td>
+        <td>{{ 'Receita' if c.tipo == 'receita' else 'Despesa' }}</td>
+        <td class="alinhar-direita acoes">
+          <a href="{{ url_for('categorias.editar', categoria_id=c.id) }}" class="link-quiet">Editar</a>
+          <form method="POST" action="{{ url_for('categorias.excluir', categoria_id=c.id) }}" class="inline-form"
+                data-confirm="Excluir esta categoria?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-quiet link-danger">Excluir</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="empty-note">Nenhuma categoria cadastrada.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
