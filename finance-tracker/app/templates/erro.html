@@ -1,15 +1,16 @@
-{% extends "base.html" %}
-{% block title %}Erro · Finance Tracker{% endblock %}
+{% extends "base.html" %} {% block title %}Erro · Finance Tracker{% endblock %}
 {% block content %}
 <section class="card">
   <p class="eyebrow">Algo deu errado</p>
   <h1>Indisponível no momento</h1>
   <p>{{ mensagem }}</p>
-  <p><a href="{{ url_for('dashboard.index') }}" class="link-quiet">Voltar ao painel</a></p>
+  <p>
+    <a href="{{ url_for('dashboard.index') }}" class="link-quiet"
+      >Voltar ao painel</a
+    >
+  </p>
 </section>
-{% endblock %}
-
-{% block content_public %}
+{% endblock %} {% block content_public %}
 <section class="card">
   <p class="eyebrow">Algo deu errado</p>
   <h1>Indisponível no momento</h1>
