@@ -4,6 +4,7 @@ from urllib.parse import urljoin, urlparse
 
 from app import db, limiter
 from app.models import Usuario, Categoria
+from app.utils import SENHA_MINIMA
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -45,8 +46,8 @@ def registro():
             erro = "Preencha todos os campos."
         elif senha != confirmar:
             erro = "As senhas não coincidem."
-        elif len(senha) < 6:
-            erro = "A senha precisa ter pelo menos 6 caracteres."
+        elif len(senha) < SENHA_MINIMA:
+            erro = f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres."
         elif Usuario.query.filter_by(email=email).first():
             erro = "Já existe uma conta com este e-mail."
 
