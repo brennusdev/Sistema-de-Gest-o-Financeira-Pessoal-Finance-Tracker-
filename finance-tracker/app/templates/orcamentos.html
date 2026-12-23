@@ -55,7 +55,7 @@
       <div class="progress-bar {{ 'progress-alert' if percentual >= 80 else '' }}" style="width: {{ percentual_visual }}%"></div>
     </div>
     <p class="stub-label">{{ "%.1f"|format(percentual) }}% utilizado</p>
-    <form method="POST" action="{{ url_for('planejamento.excluir_orcamento', orcamento_id=orcamento.id) }}" onsubmit="return confirm('Excluir este orçamento?');">
+    <form method="POST" action="{{ url_for('planejamento.excluir_orcamento', orcamento_id=orcamento.id) }}" data-confirm="Excluir este orçamento?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="link-quiet link-danger">Excluir</button>
     </form>
