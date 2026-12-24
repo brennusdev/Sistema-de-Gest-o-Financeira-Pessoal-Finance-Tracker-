@@ -1,16 +1,38 @@
 databases:
   - name: finance-tracker-db
     databaseName: finance
-    plan: free
+    region: oregon
+    # Plano pago com backups automáticos/retenção (o plano free expira em 30 dias e não tem backup).
+    # Plan IDs e preços: https://render.com/docs/compute-plans
+    plan: 0.5c-1g
+    diskSizeGB: 10
+    # Bloqueia acesso externo ao banco; a comunicação ocorre pela rede privada.
+    ipAllowList: []
 
 services:
+  - type: keyvalue
+    name: finance-tracker-redis
+    region: oregon
+    # Menor plano pago do Key Value (256 MB, com persistência em disco). O free perde dados a cada restart.
+    plan: 256mb
+    maxmemoryPolicy: allkeys-lru
+    persistenceMode: journal-snapshot
+    # Sem acesso externo: apenas serviços do mesmo workspace/região via URL interna.
+    ipAllowList: []
+
   - type: web
     name: finance-tracker
     runtime: docker
     rootDir: finance-tracker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    plan: free
+    region: oregon
+    # Plano pago mais barato: não hiberna após 15 min sem tráfego.
+    plan: 0.5c-512mb
+    autoDeployTrigger: checksPass
+    # Roda antes de cada deploy, em um contêiner separado, evitando que várias
+    # instâncias executem a migração ao mesmo tempo. Requer plano pago.
+    preDeployCommand: python -m flask --app run.py db upgrade
     envVars:
       - key: FLASK_ENV
         value: production
@@ -25,4 +47,7 @@ services:
       - key: COOKIE_SECURE
         value: true
       - key: RATELIMIT_STORAGE_URL
-        value: memory://
+        fromService:
+          name: finance-tracker-redis
+          type: keyvalue
+          property: connectionString
