@@ -67,8 +67,10 @@ finance-tracker/
 ├── migrations/            # Alembic
 ├── tests/
 ├── config.py
+├── index.py               # Entrypoint da Vercel (WSGI)
+├── vercel.json            # Config da Function Python
 ├── requirements.txt
-└── run.py
+└── run.py                 # Execução local
 ```
 
 ## Migração (dev vs. produção)
@@ -76,8 +78,8 @@ finance-tracker/
 - Fora de produção (`FLASK_ENV` diferente de `production`), as tabelas são criadas automaticamente
   com `db.create_all()` na inicialização — conveniência para desenvolvimento.
 - Em produção (`FLASK_ENV=production`), o app **não** cria tabelas: as migrações devem ser
-  aplicadas antes de subir (`python -m flask --app run.py db upgrade`), como já é feito no
-  `Dockerfile` e no `Procfile`.
+  aplicadas antes de subir (`python -m flask --app run.py db upgrade`), como no
+  `Procfile` (Render) e manualmente na Vercel.
 - Se você alterar o schema, gere uma migração com `python -m flask --app run.py db migrate -m "descrição"`.
 
 ## Variáveis de ambiente
@@ -94,62 +96,98 @@ apontando para um banco PostgreSQL (ex: fornecido pelo Render ou Railway).
 
 Consulte `.env.example`. Em HTTPS, defina `COOKIE_SECURE=true`.
 
-## Deploy
+## Deploy na Vercel
 
-O projeto inclui `Dockerfile` e `Procfile`. Os processos de deploy devem executar
-migrações antes de iniciar a aplicação:
+O projeto roda na Vercel como uma **Vercel Function Python** (runtime WSGI, sem
+Gunicorn/Docker). A Vercel detecta o Flask automaticamente e carrega `app` de
+`finance-tracker/index.py`.
 
-```bash
-python -m flask --app run.py db upgrade
-gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
-```
+### Arquivos de deploy
 
-Exemplo de variáveis obrigatórias em produção:
+| Arquivo | Papel |
+|---|---|
+| `index.py` | Entrypoint da Vercel: `app = create_app()` |
+| `vercel.json` | `maxDuration` e `excludeFiles` (testes, migrações, caches) |
+| `.python-version` | Python 3.12 (versão usada pela Vercel e pelo CI) |
+
+No projeto Vercel, configure **Root Directory = `finance-tracker`** (o
+`requirements.txt` e o `index.py` estão nessa pasta).
+
+### Banco de dados: Neon (Vercel Marketplace)
+
+1. No painel do projeto Vercel: **Storage → Create Database → Neon** (Postgres).
+2. A integração injeta `DATABASE_URL` (pooled, PgBouncer) e
+   `DATABASE_URL_UNPOOLED` (direta) em Production e Preview.
+3. A aplicação usa `DATABASE_URL` (pooled); as migrações usam
+   `DATABASE_URL_UNPOOLED` (config `MIGRATION_DATABASE_URI`), evitando
+   restrições de DDL/prepared statements do pooler.
+4. Em serverless (`VERCEL=1`), o app usa `pool_pre_ping`, `pool_recycle=300`,
+   `pool_size=1` e `max_overflow=4` para não estourar conexões do Postgres.
+
+### Rate limit: Upstash Redis (Vercel Marketplace)
+
+1. **Storage → Create Database → Upstash** (Redis) e conecte ao projeto.
+2. Defina `RATELIMIT_STORAGE_URL` com a URL `rediss://...` fornecida (use a
+   variável de ambiente exposta pela integração, ou crie manualmente).
+3. Sem Redis, `memory://` funciona apenas para uma instância e perde contadores
+   a cada cold start — o app emite aviso em log.
+
+### Variáveis de ambiente (Vercel → Settings → Environment Variables)
 
 ```text
 FLASK_ENV=production
+APP_ENV=production
 SECRET_KEY=<chave forte e aleatória>
-DATABASE_URL=postgresql://usuario:senha@host:5432/finance
+# DATABASE_URL / DATABASE_URL_UNPOOLED: injetadas pela integração Neon
 COOKIE_SECURE=true
+RATELIMIT_STORAGE_URL=<url rediss:// do Upstash>
 ```
 
-O endpoint `GET /health` pode ser usado como health check.
+O `SECRET_KEY` deve ser gerado, por exemplo, com
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
-## Blueprint Render
+### Migrações
 
-O arquivo `render.yaml` na raiz do repositório cria, todos na região `oregon` e em
-planos pagos prontos para dados reais:
+Não há etapa de build na Vercel para migrações (o build de uma Function Python
+não garante acesso ao banco). Rode as migrações **antes do primeiro deploy** e a
+cada mudança de schema, localmente ou no GitHub Actions, apontando
+`DATABASE_URL_UNPOOLED` para o banco de produção/preview:
 
-- **Web Service Docker** (`0.5c-512mb`): não hiberna; `preDeployCommand` roda
-  `flask db upgrade` antes de cada deploy; `autoDeployTrigger: checksPass` só
-  publica após o CI passar.
-- **PostgreSQL** (`0.5c-1g`, 10 GB, sem acesso externo): planos pagos incluem
-  backups contínuos (PITR) e exports lógicos. O plano free expira em 30 dias e
-  não tem backup.
-- **Key Value/Redis** (`256mb`, persistência em disco, sem acesso externo):
-  usado como `RATELIMIT_STORAGE_URL` via URL interna.
+```bash
+cd finance-tracker
+python -m flask --app run.py db upgrade
+```
 
-No Render:
+O endpoint `GET /health` (que também testa a conexão com o banco) pode ser usado
+para monitoramento externo.
 
-1. Conecte o repositório GitHub e aplique o Blueprint.
-2. Confirme região e planos (valores em https://render.com/pricing).
-3. O HTTPS do domínio `*.onrender.com` é automático; cadastre um domínio próprio
-   depois e aguarde o certificado ficar ativo.
-4. `COOKIE_SECURE=true` já vem definido — use somente com HTTPS ativo.
-5. Configure alertas (Notification Settings) para falhas de deploy, health check,
-   erros 5xx e uso de recursos.
-6. Teste a restauração: no Dashboard do Postgres → **Recovery**, crie um export
-   lógico e restaure em um banco vazio (ou use PITR). Retenção: PITR 3 dias
-   (workspace Hobby) / 7 dias (Pro+); exports por 7 dias.
+### Primeiro deploy
 
-Limitações do Blueprint (feitas no painel após aplicar): domínio próprio/DNS,
-notificação/alertas e o teste de restauração de backup.
+1. Push do código para o GitHub (o workflow `.github/workflows/ci.yml` roda os
+   testes e valida as migrações).
+2. No Vercel: **Add New → Project → Import** o repositório, **Root Directory =
+   `finance-tracker`**, Framework = Flask (detectado automaticamente).
+3. Conecte Neon e Upstash em **Storage** e cadastre as variáveis acima.
+4. Rode as migrações contra o banco Neon (`DATABASE_URL_UNPOOLED`).
+5. Faça o deploy e valide `/health`, cadastro, login/logout e cookies por HTTPS.
+6. Domínio próprio: **Settings → Domains** (o `*.vercel.app` já tem HTTPS
+   automático).
+
+### Observações da Vercel
+
+- Limites do Hobby: até 500 MB de bundle Python descompactado, 300 s de duração
+  máxima por função e 4,5 MB de corpo de requisição (20 MiB em beta no Python).
+- Os arquivos estáticos são servidos pelo Flask (`/static/...`) dentro da função;
+  para CDN, mova os assets para `public/` na raiz do projeto Vercel.
+- `run.py`, `Dockerfile`, `Procfile` e `render.yaml` continuam no repositório
+  para execução local/local em container, mas **não são usados pela Vercel**.
+- Logs/observabilidade: **Observability → Vercel Functions** e **Logs**.
 
 ## Próximos passos sugeridos
 
 - Transações recorrentes (assinaturas, contas fixas)
 - Exportação de relatórios em PDF/CSV e importação de extrato bancário
-- Armazenamento de rate limit em Redis em produção (`RATELIMIT_STORAGE_URL`)
 - Recuperação de senha e verificação de e-mail
-- Deploy em Render/Railway com PostgreSQL e rotina de backup
 - Alertas por e-mail quando orçamentos forem excedidos
+- Backup/exportação periódica do Neon (a integração Vercel/Neon fornece
+  branches/PITR conforme o plano do Neon; confirme o plano escolhido)
