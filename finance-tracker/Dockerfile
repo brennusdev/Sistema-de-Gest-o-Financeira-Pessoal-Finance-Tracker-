@@ -11,4 +11,5 @@ ENV FLASK_ENV=production
 ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8080
-CMD ["sh", "-c", "python -m flask --app run.py db upgrade && exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 2 --timeout 120 --access-logfile - --error-logfile - run:app"]
+# As migrações rodam no preDeployCommand (render.yaml) ou no Procfile.
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 2 --timeout 120 --access-logfile - --error-logfile - run:app"]
