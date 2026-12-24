@@ -30,9 +30,24 @@ login_manager.login_message = "Faça login para continuar."
 login_manager.login_message_category = "info"
 
 
+def _is_serverless():
+    return bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+
+
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if _is_serverless() and "SQLALCHEMY_ENGINE_OPTIONS" not in app.config:
+        # Na Vercel cada invocação é um contêiner efêmero e reutilizável (Fluid
+        # compute). Pools locais de conexão não devem sobreviver entre
+        # invocações: use a URL pooled do Neon e descarte conexões ociosas rápido.
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "pool_size": 1,
+            "max_overflow": 4,
+            "pool_timeout": 10,
+        }
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     environment = (os.environ.get("FLASK_ENV") or os.environ.get("APP_ENV") or "").lower()
     if not app.testing and environment in ("production", "prod"):
