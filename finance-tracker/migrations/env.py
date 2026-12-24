@@ -16,6 +16,13 @@ logger = logging.getLogger('alembic.env')
 
 
 def get_engine():
+    # Em Vercel/Neon as migrações preferem a conexão direta (DATABASE_URL_UNPOOLED),
+    # que não tem as restrições de prepared statements do pooler.
+    migration_uri = current_app.config.get('MIGRATION_DATABASE_URI')
+    if migration_uri and migration_uri != current_app.config.get('SQLALCHEMY_DATABASE_URI'):
+        from sqlalchemy import create_engine
+
+        return create_engine(migration_uri, pool_pre_ping=True)
     try:
         # this works with Flask-SQLAlchemy<3 and Alchemical
         return current_app.extensions['migrate'].db.get_engine()
