@@ -86,6 +86,8 @@ finance-tracker/
 |-----------------|------------------------------------------|---------------------------|
 | `SECRET_KEY`    | Chave secreta do Flask (sessões/cookies) | chave de desenvolvimento  |
 | `DATABASE_URL`  | URI de conexão com o banco               | SQLite local               |
+| `COOKIE_SECURE` | Envia cookies só por HTTPS (`true` em produção) | `false` |
+| `RATELIMIT_STORAGE_URL` | Backend do rate limit (`redis://...` em produção) | `memory://` |
 
 Em produção, defina `SECRET_KEY` com um valor aleatório forte e `DATABASE_URL`
 apontando para um banco PostgreSQL (ex: fornecido pelo Render ou Railway).
@@ -115,20 +117,33 @@ O endpoint `GET /health` pode ser usado como health check.
 
 ## Blueprint Render
 
-O arquivo `render.yaml` na raiz do repositório cria um Web Service Docker e um
-PostgreSQL. O plano definido atualmente é `free`; para dados reais, altere os
-planos para instâncias pagas com backups e retenção adequados antes do deploy.
+O arquivo `render.yaml` na raiz do repositório cria, todos na região `oregon` e em
+planos pagos prontos para dados reais:
+
+- **Web Service Docker** (`0.5c-512mb`): não hiberna; `preDeployCommand` roda
+  `flask db upgrade` antes de cada deploy; `autoDeployTrigger: checksPass` só
+  publica após o CI passar.
+- **PostgreSQL** (`0.5c-1g`, 10 GB, sem acesso externo): planos pagos incluem
+  backups contínuos (PITR) e exports lógicos. O plano free expira em 30 dias e
+  não tem backup.
+- **Key Value/Redis** (`256mb`, persistência em disco, sem acesso externo):
+  usado como `RATELIMIT_STORAGE_URL` via URL interna.
 
 No Render:
 
 1. Conecte o repositório GitHub e aplique o Blueprint.
-2. Confirme a região do Web Service e do PostgreSQL.
-3. Configure um domínio próprio após o domínio gerenciado estar operacional.
-4. Mantenha `COOKIE_SECURE=true` somente com HTTPS ativo.
-5. Configure alertas e um processo documentado de restauração de backup.
+2. Confirme região e planos (valores em https://render.com/pricing).
+3. O HTTPS do domínio `*.onrender.com` é automático; cadastre um domínio próprio
+   depois e aguarde o certificado ficar ativo.
+4. `COOKIE_SECURE=true` já vem definido — use somente com HTTPS ativo.
+5. Configure alertas (Notification Settings) para falhas de deploy, health check,
+   erros 5xx e uso de recursos.
+6. Teste a restauração: no Dashboard do Postgres → **Recovery**, crie um export
+   lógico e restaure em um banco vazio (ou use PITR). Retenção: PITR 3 dias
+   (workspace Hobby) / 7 dias (Pro+); exports por 7 dias.
 
-Este repositório não possui credenciais da conta Render e não executa
-provisionamento nem altera DNS/domínio sem autorização e acesso à conta.
+Limitações do Blueprint (feitas no painel após aplicar): domínio próprio/DNS,
+notificação/alertas e o teste de restauração de backup.
 
 ## Próximos passos sugeridos
 
