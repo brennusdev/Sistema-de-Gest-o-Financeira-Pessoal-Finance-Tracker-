@@ -21,6 +21,9 @@ limiter = Limiter(
     key_func=get_remote_address,
     default_limits=[],
     storage_uri=os.environ.get("RATELIMIT_STORAGE_URL", "memory://"),
+    storage_options={"socket_connect_timeout": 5, "socket_timeout": 5}
+    if os.environ.get("RATELIMIT_STORAGE_URL", "").startswith(("redis://", "rediss://"))
+    else None,
 )
 login_manager.login_view = "auth.login"
 login_manager.login_message = "Faça login para continuar."
@@ -35,6 +38,12 @@ def create_app(config_class=Config):
     if not app.testing and environment in ("production", "prod"):
         if not os.environ.get("SECRET_KEY"):
             raise RuntimeError("SECRET_KEY deve ser configurada em produção.")
+        if os.environ.get("RATELIMIT_STORAGE_URL", "memory://").startswith("memory://"):
+            app.logger.warning(
+                "RATELIMIT_STORAGE_URL usa memória: contadores de rate limit são perdidos a cada restart e não são compartilhados entre instâncias."
+            )
+        if str(app.config.get("SQLALCHEMY_DATABASE_URI", "")).startswith("sqlite"):
+            app.logger.warning("Produção usando SQLite: os dados podem ser perdidos em redeploys.")
 
     db.init_app(app)
     login_manager.init_app(app)
