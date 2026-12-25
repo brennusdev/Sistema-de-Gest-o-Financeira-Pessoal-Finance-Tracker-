@@ -158,6 +158,15 @@ cd finance-tracker
 python -m flask --app run.py db upgrade
 ```
 
+Atalho no Windows (lê `DATABASE_URL_UNPOOLED` do ambiente ou recebe como parâmetro):
+
+```powershell
+# copie a Direct connection string do Neon (Vercel -> Storage -> Neon)
+.\scripts\db_upgrade.ps1 -DatabaseUrlUnpooled "postgresql://usuario:senha@host.region.aws.neon.tech/finance?sslmode=require"
+```
+
+O script aplica as migrações, mostra a revisão atual e lista as tabelas criadas.
+
 O endpoint `GET /health` (que também testa a conexão com o banco) pode ser usado
 para monitoramento externo.
 
